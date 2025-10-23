@@ -1,0 +1,1274 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>알 부화 & 배틀 RPG</title>
+    <style>
+        /* --- 공통 스타일 --- */
+        body {
+            font-family: 'Arial', sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            height: 100vh;
+        }
+        
+        /* **[수정]** 게임 컨테이너: 그리드 레이아웃으로 화면을 2분할 */
+        #game-container {
+            display: grid;
+            grid-template-columns: 1.5fr 1fr; /* 왼쪽(클리커) 60%, 오른쪽(정보) 40% */
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+
+        .screen {
+            width: 100%;
+            height: 100%; 
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 5;
+            display: none;
+        }
+
+        /* --- 1-1. 왼쪽 클리커 화면 (홈 화면) 스타일 --- */
+        #home-screen {
+            background-color: #8B4513; /* 갈색 (SaddleBrown) */
+            color: white;
+            display: flex; 
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            grid-column: 1 / 2; 
+            position: relative;
+        }
+        #egg-area {
+            font-size: 20vw; 
+            cursor: pointer;
+            transition: transform 0.1s;
+            margin-bottom: 20px;
+        }
+        #egg-area:active {
+            transform: scale(0.95);
+        }
+        #top-ui {
+            position: absolute;
+            top: 10px;
+            width: 90%;
+            display: flex;
+            justify-content: space-around; 
+            font-size: 1.2em;
+            z-index: 10;
+        }
+        #money-display { color: #FFD700; font-weight: bold; }
+        #point-display { color: #7FFF00; font-weight: bold; } /* **[추가]** 포인트 색상 */
+
+
+        /* --- 1-2. 오른쪽 메뉴/정보 화면 스타일 --- */
+        #menu-screen {
+            background-color: #A0522D; /* 갈색보다 조금 밝게 (Sienna) */
+            color: white;
+            display: flex; 
+            flex-direction: column;
+            align-items: center;
+            padding: 20px 10px;
+            overflow-y: auto;
+            grid-column: 2 / 3; 
+            position: relative;
+        }
+        
+        .info-panel {
+            background-color: rgba(0, 0, 0, 0.3);
+            padding: 15px;
+            border-radius: 0; 
+            width: 95%;
+            margin-bottom: 15px;
+            text-align: left;
+            box-sizing: border-box;
+        }
+        
+        /* 버튼 공통 스타일 (네모 유지) */
+        .action-button { 
+            padding: 15px 10px;
+            color: white;
+            border: none;
+            border-radius: 0; /* 네모 */
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 1.1em;
+            width: 100%; 
+            box-sizing: border-box;
+            margin-bottom: 10px;
+            transition: opacity 0.2s;
+        }
+
+        /* 버튼 색깔 구분 */
+        #open-reset-modal {
+            background-color: #f44336; /* 빨간색 (재설정) */
+        }
+        #attribute-gacha {
+            background-color: #4CAF50; /* 초록색 (뽑기) */
+        }
+        #open-training-modal {
+            background-color: #FFA500; /* 주황색 (수련) */
+        }
+        #open-awakening-modal {
+            background-color: #8A2BE2; /* 보라색 (각성) */
+        }
+        #open-shop-modal {
+            background-color: #00BCD4; /* 청록색 (상점) */
+        }
+        #enter-battle-button {
+            background-color: #3f51b5; /* 파란색 (배틀 진입) */
+        }
+        
+        .action-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* --- 2. 배틀 화면 스타일 (전체 화면) --- */
+        #battle-screen {
+            background-color: #F5DEB3; 
+            color: #333;
+            grid-column: 1 / 3; 
+            
+            /* **[수정]** 배틀 화면도 flex로 배치 */
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between; 
+            align-items: center;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        
+        /* 배틀 영역 */
+        #battle-area {
+            width: 90%;
+            max-width: 800px;
+            flex-grow: 1; 
+            display: flex;
+            flex-direction: column;
+            justify-content: space-around;
+            align-items: center;
+        }
+        
+        .ai-zone, .player-zone {
+            text-align: center;
+            width: 100%;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+        }
+        
+        .animal-icon {
+            font-size: 3em;
+        }
+        .status-text {
+            margin: 5px 0;
+            font-weight: bold;
+        }
+        .hp-bar {
+            width: 100%;
+            height: 20px;
+            background-color: #ddd;
+            border-radius: 5px;
+            overflow: hidden;
+            margin: 5px 0;
+        }
+        .hp-fill {
+            height: 100%;
+            width: 100%;
+            background-color: #f44336;
+            transition: width 0.3s;
+        }
+
+        /* 스킬 버튼 영역 */
+        #skill-buttons {
+            width: 100%;
+            margin: 20px 0;
+            text-align: center;
+        }
+        .skill-group {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+        }
+        .skill-button {
+            padding: 15px 10px; 
+            background-color: #f44336; 
+            color: white;
+            border: none;
+            border-radius: 10px; 
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 1em; 
+            flex-grow: 1;
+            min-width: 120px;
+            position: relative;
+        }
+        #awakening-skill-button {
+            background-color: #8A2BE2; /* 보라색 */
+        }
+        .cooldown-text {
+            font-size: 0.7em;
+            margin-top: 5px;
+            opacity: 0.8;
+        }
+
+        /* 배틀 로그 */
+        #battle-log {
+            width: 90%;
+            max-width: 800px;
+            height: 100px;
+            background-color: rgba(0, 0, 0, 0.5);
+            color: white;
+            overflow-y: scroll;
+            padding: 10px;
+            border-radius: 5px;
+            font-size: 0.9em;
+            margin-top: 10px;
+        }
+        #battle-log div {
+            margin-bottom: 2px;
+        }
+        
+        /* 승패 배너 */
+        #battle-result-banner {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            padding: 30px 60px;
+            font-size: 3em;
+            font-weight: bold;
+            color: white;
+            border-radius: 15px;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+            z-index: 20;
+            text-align: center;
+        }
+        .win-banner {
+            background-color: rgba(76, 175, 80, 0.9); /* Green */
+        }
+        .lose-banner {
+            background-color: rgba(244, 67, 54, 0.9); /* Red */
+        }
+
+        /* --- 3. 모달 공통 스타일 --- */
+        .modal {
+            display: none; 
+            position: fixed; 
+            z-index: 100; 
+            left: 0;
+            top: 0;
+            width: 100%; 
+            height: 100%; 
+            overflow: auto; 
+            background-color: rgba(0,0,0,0.4); 
+            padding-top: 60px;
+        }
+        .modal-content {
+            background-color: #fefefe;
+            margin: 5% auto; 
+            padding: 20px;
+            border: 1px solid #888;
+            width: 80%; 
+            max-width: 500px;
+            border-radius: 10px;
+            text-align: center;
+            color: #333;
+        }
+        .close {
+            color: #aaa;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+        }
+        .close:hover,
+        .close:focus {
+            color: black;
+            text-decoration: none;
+            cursor: pointer;
+        }
+        .modal-button {
+            padding: 10px 20px;
+            background-color: #5cb85c;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1em;
+            margin-top: 10px;
+        }
+        
+        /* --- 4. 모달 (상점) 스타일 --- */
+        .modal-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            border-bottom: 1px solid #ddd;
+            margin-bottom: 10px;
+        }
+        .modal-item:last-child {
+            border-bottom: none;
+        }
+        .item-info {
+            text-align: left;
+        }
+        .buy-button {
+            background-color: #00BCD4;
+            color: white;
+            padding: 10px 15px;
+            border: none;
+            cursor: pointer;
+            font-size: 1em;
+            border-radius: 5px;
+        }
+
+    </style>
+</head>
+<body onload="loadGame()">
+
+    <audio id="game-bgm" loop autoplay>
+        <source src="game_bgm.mp3" type="audio/mpeg">
+        <source src="game_bgm.ogg" type="audio/ogg">
+        브라우저가 오디오 태그를 지원하지 않습니다.
+    </audio>
+
+    <div id="game-container">
+        
+        <div id="home-screen" class="active-screen">
+            <div id="top-ui">
+                <div id="touch-count-display">터치: <span id="touch-count">0</span>회</div>
+                <div id="money-display">클릭: <span id="money-count">0</span></div>
+                <div id="point-display">포인트: <span id="point-count">0</span></div> 
+            </div>
+            
+            <div id="egg-area" onclick="clickEgg()">🪺</div>
+            
+            <div id="animal-status" style="font-size: 1.5em; margin-top: 20px;">
+                <span id="current-animal-icon">...</span> 
+                <span id="current-animal-name">알을 부화시켜 주세요!</span>
+                <div id="hatch-status" style="font-size: 0.8em; margin-top: 10px;"></div>
+            </div>
+        </div>
+
+        <div id="menu-screen">
+             <div id="info-panel" class="info-panel">
+                <h4>현재 동물 정보</h4>
+                <div id="animal-info">
+                    레벨: 0 | 속성: 없음 | 레벨 체력: 10
+                    <br>스킬: 없음 (0 Dmg)
+                </div>
+            </div>
+
+            <button id="open-reset-modal" class="action-button" onclick="openModal('reset-modal')">
+                🗑️ 게임 재설정
+            </button>
+            
+            <button id="attribute-gacha" class="action-button" onclick="rollAttribute()">
+                ✨ 속성 뽑기 (3,000 클릭)
+            </button>
+            
+            <button id="open-training-modal" class="action-button" onclick="openModal('training-modal')">
+                💪 수련 (전투 공격력 강화)
+            </button>
+
+            <button id="open-awakening-modal" class="action-button" onclick="openModal('awakening-modal')">
+                🟣 각성 (1,000,000 클릭)
+            </button>
+            
+            <button id="open-shop-modal" class="action-button" onclick="openModal('shop-modal')">
+                🛒 상점
+            </button>
+
+            <button id="enter-battle-button" class="action-button" onclick="enterBattle()">
+                ⚔️ 배틀장 진입
+            </button>
+        </div>
+
+
+        <div id="battle-screen" class="screen">
+            <button id="exit-battle-button" class="action-button" 
+                    style="position: absolute; bottom: 20px; right: 20px; width: auto; padding: 10px; border-radius: 10px; background-color: #6c757d;" 
+                    onclick="exitBattle()">
+                🏠 홈으로
+            </button>
+            <div id="battle-area">
+                
+                <div class="ai-zone">
+                    <div id="ai-icon" class="animal-icon">?</div>
+                    <div id="ai-name" class="status-text">AI 상대</div>
+                    <div class="hp-bar"><div id="ai-hp-fill" class="hp-fill"></div></div>
+                    <div id="ai-hp-text" class="status-text">HP: 10000/10000</div>
+                </div>
+
+                <div id="skill-buttons">
+                    <div class="skill-group">
+                        </div>
+                </div>
+
+                <div class="player-zone">
+                    <div id="player-icon" class="animal-icon">?</div>
+                    <div id="player-name" class="status-text">나의 동물</div>
+                    <div class="hp-bar"><div id="player-battle-hp-fill" class="hp-fill"></div></div>
+                    <div id="player-battle-hp-text" class="status-text">HP: 0/0</div>
+                </div>
+            </div>
+            
+            <div id="battle-log">전투 로그</div>
+            
+            <div id="battle-result-banner" style="display: none;"></div>
+        </div>
+    </div>
+
+    <div id="reset-modal" class="modal">
+      <div class="modal-content">
+        <span class="close" onclick="closeModal('reset-modal')">&times;</span>
+        <h2>게임 재설정</h2>
+        <p>정말로 게임 데이터를 초기화하시겠습니까? 모든 진행 상황이 영구적으로 사라집니다.</p>
+        <button class="modal-button" onclick="resetGameConfirmed()">
+            데이터 초기화
+        </button>
+      </div>
+    </div>
+    
+    <div id="training-modal" class="modal">
+      <div class="modal-content">
+        <span class="close" onclick="closeModal('training-modal')">&times;</span>
+        <h2>💪 전투 공격력 수련</h2>
+        <p id="training-status">현재 보너스 공격력: 0 / 1,000</p>
+        <p>수련 비용: 1,000 클릭 (전투 공격력 +1)</p>
+        <button id="training-button" class="modal-button" onclick="trainAttack()">
+            수련하기
+        </button>
+      </div>
+    </div>
+
+    <div id="awakening-modal" class="modal">
+      <div class="modal-content">
+        <span class="close" onclick="closeModal('awakening-modal')">&times;</span>
+        <h2>🟣 각성</h2>
+        <p>비용: 1,000,000 클릭 (최초 1회 결제)</p>
+        <p>효과: 전투 기본 체력 30,000으로 상승, 각성 스킬 영구 획득</p>
+        <p id="awakening-message" style="font-weight: bold; color: green;"></p>
+        <button id="awakening-confirm-button" class="modal-button" onclick="awakeAnimal()">
+            각성 실행
+        </button>
+      </div>
+    </div>
+    
+    <div id="shop-modal" class="modal">
+      <div class="modal-content">
+        <span class="close" onclick="closeModal('shop-modal')">&times;</span>
+        <h2>🛒 상점</h2>
+        <p style="text-align: right;">보유 포인트: <span id="shop-point-count">0</span></p>
+        
+        <div class="modal-item">
+            <div class="item-info">
+                <strong>🍜 진라면 (초희귀 동물)</strong>
+                <br>가격: 4,000 포인트
+            </div>
+            <button class="buy-button" onclick="buyItem('진라면', 4000)">
+                구매
+            </button>
+        </div>
+
+        <div class="modal-item">
+            <div class="item-info">
+                <strong>🔥 불 속성 (확정 획득)</strong>
+                <br>가격: 3,000 포인트
+            </div>
+            <button class="buy-button" onclick="buyItem('불', 3000)">
+                구매
+            </button>
+        </div>
+        
+      </div>
+    </div>
+
+
+    <script>
+        // --- 1. 데이터 및 변수 설정 ---
+        const EGG_HATCH_COST = 30000;
+        const ATTRIBUTE_COST = 3000;
+        const TRAINING_COST = 1000; 
+        const MAX_TRAINING_DAMAGE = 1000; 
+        const AWAKENING_COST = 1000000; 
+        const AWAKENING_HP = 30000; 
+
+        const SKILL_COOLDOWN = 1000; // 일반 스킬 쿨타임 (1초)
+        const WIN_POINT_REWARD = 200; 
+
+        let money = 0;
+        let totalClicks = 0; 
+        let points = 0; 
+        let lastSkillTime = 0;
+        let isPlayerTurn = true;
+        let isBattleActive = false;
+        
+        let playerBattleCurrentHp = 0; 
+        
+        let playerAnimal = {
+            icon: '🪺',
+            name: '알',
+            rarity: 'None',
+            baseHp: 10,
+            currentHp: 10,
+            maxHp: 10,
+            hpBonus: 0, 
+            attribute: '없음',
+            skill: '없음', 
+            skillDamage: 0,
+            trainingDamage: 0, 
+            isAwakened: false, 
+            awakeningSkill: null 
+        };
+
+        let aiAnimal = {
+            icon: '?',
+            name: 'AI',
+            currentHp: 0, 
+            maxHp: 0,
+            skill: 'AI 공격', 
+            skillDamage: 50 
+        };
+
+        const ANIMALS = [
+            { icon: '🍜', name: '진라면', rarity: '초희귀', prob: 0.5, skill: '뜨거운 물 붓기', damage: 9000 },
+            { icon: '🦄', name: '유니콘', rarity: '전설', prob: 1, skill: '가짜 환상', damage: 7000 },
+            { icon: '🐉', name: '용', rarity: '희귀', prob: 5, skill: '불뿜기', damage: 3000 },
+            { icon: '🦌', name: '사슴', rarity: '고급', prob: 10, skill: '찌르기', damage: 2300 },
+            { icon: '🐵', name: '원숭이', rarity: '일반', prob: 15, skill: '티배깅', damage: 2200 },
+            { icon: '🐸', name: '개구리', rarity: '일반', prob: 20, skill: '싸다구', damage: 2100 },
+            { icon: '🐰', name: '토끼', rarity: '일반', prob: 25, skill: '할퀴기', damage: 2050 }
+        ]; 
+        
+        const sortedAnimals = [...ANIMALS].sort((a, b) => a.damage - b.damage);
+        const AWAKENING_SKILLS = [
+            // 초기에 정의만 하고 아래 루프에서 실제 데미지 재배정
+            { animal: '토끼', name: '눈 가리기', damage: 0 }, 
+            { animal: '개구리', name: '점막총', damage: 0 },
+            { animal: '원숭이', name: '거대 주먹', damage: 0 },
+            { animal: '사슴', name: '메가혼', damage: 0 }, 
+            { animal: '용', name: '거대 메테오', damage: 0 }, 
+            { animal: '유니콘', name: '드릴', damage: 0 },
+            { animal: '진라면', name: '묶기', damage: 0 } 
+        ];
+
+        let currentBaseDmg = 7000;
+        for(let i=0; i<sortedAnimals.length; i++) {
+            const animalName = sortedAnimals[i].name;
+            const awakeningSkill = AWAKENING_SKILLS.find(s => s.animal === animalName);
+            if (awakeningSkill) {
+                awakeningSkill.damage = currentBaseDmg;
+                currentBaseDmg += 5000;
+            }
+        }
+        
+        const RAW_ATTRIBUTES = [
+            { name: '물', prob: 20 },
+            { name: '풀', prob: 10 },
+            { name: '전기', prob: 5 },
+            { name: '불', prob: 1 }
+        ]; 
+        
+        const ATTRIBUTE_BONUSES = [
+             { name: '불', damage: 500 },
+             { name: '전기', damage: 700 },
+             { name: '풀', damage: 900 },
+             { name: '물', damage: 1100 }
+        ];
+        
+        let bgm; 
+
+        // --- 2. 재설정 및 모달 기능 ---
+        
+        function openModal(modalId) {
+            // **[수정]** 모달 열기 전에 항상 닫기
+            document.querySelectorAll('.modal').forEach(m => m.style.display = 'none');
+            
+            document.getElementById(modalId).style.display = 'block';
+            if (modalId === 'training-modal') {
+                updateTrainingUI();
+            } else if (modalId === 'awakening-modal') {
+                updateAwakeningUI();
+            } else if (modalId === 'shop-modal') {
+                document.getElementById('shop-point-count').innerText = points.toLocaleString();
+            }
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).style.display = 'none';
+        }
+        
+        // **[추가]** 모달 닫기 이벤트 핸들러 (전역)
+        window.onclick = function(event) {
+            const modals = ['reset-modal', 'training-modal', 'awakening-modal', 'shop-modal'];
+            for(const id of modals) {
+                const modal = document.getElementById(id);
+                if (event.target == modal) {
+                    modal.style.display = "none";
+                }
+            }
+        }
+
+        function resetGameConfirmed() {
+            localStorage.removeItem('animalBattleSave');
+            initializeVariables(); 
+            loadGame(); 
+            closeModal('reset-modal');
+            alert("게임이 초기화되었습니다.");
+        }
+        
+        function initializeVariables() {
+            money = 0;
+            totalClicks = 0;
+            points = 0; 
+            lastSkillTime = 0;
+            isPlayerTurn = true;
+            isBattleActive = false;
+            playerBattleCurrentHp = 0;
+            playerAnimal = {
+                icon: '🪺',
+                name: '알',
+                rarity: 'None',
+                baseHp: 10,
+                currentHp: 10,
+                maxHp: 10,
+                hpBonus: 0, 
+                attribute: '없음',
+                skill: '없음', 
+                skillDamage: 0,
+                trainingDamage: 0, 
+                isAwakened: false,
+                awakeningSkill: null 
+            };
+            aiAnimal = {
+                icon: '?',
+                name: 'AI',
+                currentHp: 0,
+                maxHp: 0,
+                skill: 'AI 공격', 
+                skillDamage: 50 
+            };
+        }
+
+        // --- 3. 유틸리티 함수 ---
+        function getAttributeBonus(attributeName) {
+            const bonusData = ATTRIBUTE_BONUSES.find(a => a.name === attributeName);
+            return bonusData ? bonusData.damage : 0;
+        }
+
+        function updateDisplay() {
+            document.getElementById('money-count').innerText = money.toLocaleString();
+            document.getElementById('touch-count').innerText = totalClicks.toLocaleString(); 
+            document.getElementById('point-count').innerText = points.toLocaleString(); 
+            
+            document.getElementById('egg-area').innerText = playerAnimal.icon;
+            document.getElementById('current-animal-icon').innerText = playerAnimal.icon;
+            document.getElementById('current-animal-name').innerText = playerAnimal.name;
+            
+            const isEgg = playerAnimal.name === '알';
+            const totalSkillDamage = playerAnimal.skillDamage + playerAnimal.trainingDamage;
+            const attrBonus = getAttributeBonus(playerAnimal.attribute);
+            const finalDamage = totalSkillDamage + attrBonus;
+            
+            if (isEgg) {
+                const remaining = EGG_HATCH_COST - money;
+                document.getElementById('hatch-status').innerText = `알 부화까지: ${Math.max(0, remaining).toLocaleString()} 클릭 남음`;
+            } else {
+                document.getElementById('hatch-status').innerText = `희귀도: ${playerAnimal.rarity}`;
+            }
+
+            // 오른쪽 정보 패널 업데이트
+            const awakeningInfo = playerAnimal.isAwakened 
+                ? `<br><span style="color: #BA55D3;">🟣 각성됨 (스킬 영구 획득)</span> | 각성 스킬: ${playerAnimal.awakeningSkill.name} (${playerAnimal.awakeningSkill.damage.toLocaleString()} Dmg)`
+                : '';
+                
+            document.getElementById('animal-info').innerHTML = `
+                ${playerAnimal.icon} ${playerAnimal.name}
+                <br>레벨: ${playerAnimal.hpBonus.toLocaleString()} | 속성: ${playerAnimal.attribute} (+${attrBonus.toLocaleString()} Dmg)
+                <br>최종 스킬 데미지: ${finalDamage.toLocaleString()} Dmg
+                <br> (기본: ${playerAnimal.skillDamage.toLocaleString()}, 수련: +${playerAnimal.trainingDamage.toLocaleString()})
+                ${awakeningInfo}
+                <br>전투 공격력 보너스: ${playerAnimal.trainingDamage.toLocaleString()} / 1,000
+            `;
+            
+            // 버튼 활성화/비활성화
+            document.getElementById('attribute-gacha').disabled = money < ATTRIBUTE_COST || isEgg;
+            document.getElementById('enter-battle-button').disabled = isEgg;
+            document.getElementById('open-training-modal').disabled = isEgg;
+            
+            const awakeningBtn = document.getElementById('open-awakening-modal');
+            awakeningBtn.disabled = isEgg || playerAnimal.isAwakened;
+            if (playerAnimal.isAwakened) {
+                awakeningBtn.innerText = '🟣 각성 완료 (스킬 영구 획득)';
+                awakeningBtn.style.backgroundColor = '#4B0082';
+            } else {
+                 awakeningBtn.innerText = `🟣 각성 (1,000,000 클릭)`;
+                 awakeningBtn.style.backgroundColor = '#8A2BE2';
+            }
+        }
+
+        function log(message) {
+            if (!isBattleActive) return;
+            const logElement = document.getElementById('battle-log');
+            logElement.innerHTML += `<div>${message}</div>`;
+            logElement.scrollTop = logElement.scrollHeight; 
+        }
+
+        function pickByProbability(dataArray) {
+            const totalProb = dataArray.reduce((sum, item) => sum + item.prob, 0);
+            let rand = Math.random() * totalProb;
+
+            for (const item of dataArray) {
+                if (rand < item.prob) {
+                    return item;
+                }
+                rand -= item.prob;
+            }
+            return dataArray[dataArray.length - 1]; 
+        }
+
+        // --- 4. 클리커/부화 로직 ---
+
+        function clickEgg() {
+            if (bgm && bgm.paused) {
+                bgm.play().catch(e => console.log("BGM 자동 재생 실패:", e));
+            }
+
+            money += 100;
+            totalClicks += 1; 
+            
+            if (playerAnimal.name !== '알') {
+                playerAnimal.hpBonus += 1;
+                playerAnimal.maxHp = playerAnimal.baseHp + playerAnimal.hpBonus; 
+                playerAnimal.currentHp = playerAnimal.maxHp; 
+            }
+
+            if (playerAnimal.name === '알' && money >= EGG_HATCH_COST) {
+                hatchEgg();
+            }
+
+            updateDisplay();
+        }
+        
+        function hatchEgg() {
+            const newAnimalData = pickByProbability(ANIMALS);
+            
+            playerAnimal.icon = newAnimalData.icon;
+            playerAnimal.name = newAnimalData.name;
+            playerAnimal.rarity = newAnimalData.rarity;
+            
+            playerAnimal.hpBonus = 0; 
+            playerAnimal.baseHp = 10;
+            playerAnimal.maxHp = 10;
+            playerAnimal.currentHp = 10;
+
+            playerAnimal.skill = newAnimalData.skill;
+            playerAnimal.skillDamage = newAnimalData.damage; 
+
+            const awakeningSkillData = AWAKENING_SKILLS.find(s => s.animal === playerAnimal.name);
+            playerAnimal.awakeningSkill = awakeningSkillData || { name: '각성 스킬 (오류)', damage: 0 };
+
+            alert(`축하합니다! ${playerAnimal.icon} ${playerAnimal.name}(이/가) 부화했습니다! (${playerAnimal.rarity})`);
+            updateDisplay();
+            saveGame();
+        }
+        
+        function rollAttribute() {
+            if (money < ATTRIBUTE_COST || playerAnimal.name === '알') {
+                alert('알을 부화시키거나 비용이 부족합니다. (3,000 클릭 필요)');
+                return;
+            }
+
+            money -= ATTRIBUTE_COST;
+
+            const newAttributeData = pickByProbability(RAW_ATTRIBUTES);
+            playerAnimal.attribute = newAttributeData ? newAttributeData.name : '없음';
+            
+            const bonus = getAttributeBonus(playerAnimal.attribute);
+            alert(`속성 뽑기 결과: ${playerAnimal.attribute} 속성 획득! (+${bonus} Dmg)`);
+            updateDisplay();
+            saveGame();
+        }
+        
+        // --- 5. 수련 기능 ---
+        function updateTrainingUI() {
+            const status = document.getElementById('training-status');
+            status.innerText = `현재 보너스 공격력: ${playerAnimal.trainingDamage.toLocaleString()} / ${MAX_TRAINING_DAMAGE.toLocaleString()}`;
+            
+            const button = document.getElementById('training-button');
+            if (playerAnimal.name === '알') {
+                button.disabled = true;
+                button.innerText = '알 상태에서는 수련 불가';
+            } else if (playerAnimal.trainingDamage >= MAX_TRAINING_DAMAGE) {
+                button.disabled = true;
+                button.innerText = '수련 완료 (최대치 달성)';
+            } else if (money < TRAINING_COST) {
+                button.disabled = true;
+                button.innerText = `클릭 부족 (${TRAINING_COST.toLocaleString()} 클릭 필요)`;
+            } else {
+                button.disabled = false;
+                button.innerText = '수련하기';
+            }
+        }
+        
+        function trainAttack() {
+            if (playerAnimal.name === '알') return;
+            if (playerAnimal.trainingDamage >= MAX_TRAINING_DAMAGE) return;
+            if (money < TRAINING_COST) return;
+            
+            money -= TRAINING_COST;
+            playerAnimal.trainingDamage += 1;
+            
+            updateTrainingUI();
+            updateDisplay();
+            saveGame();
+            
+            if (playerAnimal.trainingDamage >= MAX_TRAINING_DAMAGE) {
+                alert('전투 공격력 수련을 완료했습니다!');
+                closeModal('training-modal');
+            }
+        }
+        
+        // --- 6. 각성 기능 ---
+        function updateAwakeningUI() {
+            const message = document.getElementById('awakening-message');
+            const button = document.getElementById('awakening-confirm-button');
+            
+            if (playerAnimal.name === '알') {
+                 message.innerText = '알 상태에서는 각성할 수 없습니다.';
+                 message.style.color = 'red';
+                 button.disabled = true;
+                 button.innerText = '각성 불가';
+            } else if (playerAnimal.isAwakened) {
+                message.innerText = '이미 각성했습니다. 각성 스킬을 영구적으로 사용할 수 있습니다.';
+                message.style.color = 'blue';
+                button.disabled = true;
+                button.innerText = '각성 완료';
+                button.style.backgroundColor = '#4B0082';
+            } else if (money < AWAKENING_COST) {
+                message.innerText = `클릭 부족: ${AWAKENING_COST.toLocaleString()} 클릭 필요`;
+                message.style.color = 'red';
+                button.disabled = true;
+                button.innerText = '각성 불가';
+            } else {
+                message.innerText = `각성 가능! 체력 ${AWAKENING_HP.toLocaleString()} 및 ${playerAnimal.awakeningSkill.name} 스킬을 영구적으로 획득합니다!`;
+                message.style.color = 'green';
+                button.disabled = false;
+                button.innerText = '각성 실행';
+                button.style.backgroundColor = '#8A2BE2';
+            }
+        }
+
+        function awakeAnimal() {
+            if (playerAnimal.name === '알' || playerAnimal.isAwakened) return;
+            if (money < AWAKENING_COST) return;
+            
+            // **[수정]** 돈 차감 후 각성 상태 업데이트
+            money -= AWAKENING_COST;
+            playerAnimal.isAwakened = true;
+            
+            alert(`${playerAnimal.icon} ${playerAnimal.name}이(가) 각성했습니다! 각성 스킬 ${playerAnimal.awakeningSkill.name}을(를) 영구적으로 사용할 수 있습니다.`);
+            closeModal('awakening-modal');
+            updateDisplay();
+            saveGame();
+        }
+        
+        // --- 7. 상점 기능 ---
+        function buyItem(itemName, cost) {
+            if (points < cost) {
+                alert(`포인트가 부족합니다. (${cost.toLocaleString()} 포인트 필요)`);
+                return;
+            }
+            
+            if (itemName === '진라면') {
+                if (playerAnimal.name === '진라면') {
+                    alert('이미 진라면을 보유하고 있습니다.');
+                    return;
+                }
+                
+                points -= cost;
+                
+                const ramenData = ANIMALS.find(a => a.name === '진라면');
+                if (ramenData) {
+                    playerAnimal.icon = ramenData.icon;
+                    playerAnimal.name = ramenData.name;
+                    playerAnimal.rarity = ramenData.rarity;
+                    playerAnimal.skillDamage = ramenData.damage;
+                    
+                    const awakeningSkillData = AWAKENING_SKILLS.find(s => s.animal === playerAnimal.name);
+                    playerAnimal.awakeningSkill = awakeningSkillData || { name: '각성 스킬 (오류)', damage: 0 };
+                    
+                    // 각성 보너스 초기화
+                    playerAnimal.hpBonus = 0; 
+                    playerAnimal.baseHp = 10;
+                    playerAnimal.maxHp = 10;
+                    playerAnimal.currentHp = 10;
+                    playerAnimal.trainingDamage = 0; 
+                    playerAnimal.attribute = '없음'; 
+                    playerAnimal.isAwakened = false; 
+
+                    alert(`🍜 진라면을 ${cost.toLocaleString()} 포인트로 구매했습니다! 새로 부화했습니다.`);
+                }
+            } else if (itemName === '불') {
+                if (playerAnimal.name === '알') {
+                    alert('알을 부화시킨 후 속성을 구매할 수 있습니다.');
+                    return;
+                }
+                if (playerAnimal.attribute === '불') {
+                    alert('이미 불 속성을 보유하고 있습니다.');
+                    return;
+                }
+
+                points -= cost;
+                playerAnimal.attribute = '불';
+                
+                const bonus = getAttributeBonus('불');
+                alert(`🔥 불 속성을 ${cost.toLocaleString()} 포인트로 구매했습니다! (+${bonus} Dmg)`);
+            }
+            
+            closeModal('shop-modal');
+            updateDisplay();
+            saveGame();
+        }
+
+
+        // --- 8. 배틀 로직 ---
+        function showHomeScreen() {
+            document.getElementById('home-screen').style.display = 'flex';
+            document.getElementById('menu-screen').style.display = 'flex';
+            
+            // **[수정]** 배틀 화면은 다시 'none'으로 설정
+            const battleScreen = document.getElementById('battle-screen');
+            battleScreen.style.display = 'none';
+            battleScreen.style.gridColumn = '1 / 3'; 
+            
+            document.body.style.backgroundColor = ''; 
+        }
+        
+        function enterBattle() {
+            if (playerAnimal.name === '알') return;
+
+            isBattleActive = true;
+            document.getElementById('home-screen').style.display = 'none';
+            document.getElementById('menu-screen').style.display = 'none';
+            
+            // **[수정]** 배틀 화면을 'flex'로 설정 (스타일에서 변경)
+            document.getElementById('battle-screen').style.display = 'flex'; 
+            document.body.style.backgroundColor = '#F5DEB3'; 
+
+            startBattle();
+        }
+        
+        function exitBattle(wonBattle = false) { 
+            isBattleActive = false;
+            
+            const banner = document.getElementById('battle-result-banner');
+            banner.style.display = 'none';
+            banner.className = '';
+            
+            if (wonBattle) {
+                points += WIN_POINT_REWARD;
+                alert(`⭐ 승리! ${WIN_POINT_REWARD} 포인트를 획득했습니다!`);
+            }
+
+            showHomeScreen(); 
+            
+            document.getElementById('battle-log').innerHTML = '전투 로그';
+            playerBattleCurrentHp = 0; 
+            lastSkillTime = 0;
+            updateDisplay();
+            saveGame();
+        }
+
+        function startBattle() {
+            const randomAnimal = ANIMALS[Math.floor(Math.random() * ANIMALS.length)];
+            aiAnimal.icon = randomAnimal.icon;
+            aiAnimal.name = randomAnimal.name + ' AI';
+            
+            aiAnimal.maxHp = Math.floor(Math.random() * (50000 - 10000 + 1)) + 10000;
+            aiAnimal.currentHp = aiAnimal.maxHp; 
+            
+            aiAnimal.skill = randomAnimal.skill; 
+            aiAnimal.skillDamage = Math.floor(randomAnimal.damage * 0.5); 
+            
+            const playerMaxHp = playerAnimal.isAwakened 
+                ? AWAKENING_HP 
+                : Math.floor(Math.random() * (50000 - 10000 + 1)) + 10000;
+            playerBattleCurrentHp = playerMaxHp; 
+
+            document.getElementById('ai-icon').innerText = aiAnimal.icon;
+            document.getElementById('ai-name').innerText = aiAnimal.name;
+            document.getElementById('player-icon').innerText = playerAnimal.icon;
+            document.getElementById('player-name').innerText = playerAnimal.name;
+            
+            const skillContainer = document.querySelector('#skill-buttons .skill-group');
+            // **[수정]** 스킬 컨테이너 초기화
+            skillContainer.innerHTML = ''; 
+            
+            const totalSkillDamage = playerAnimal.skillDamage + playerAnimal.trainingDamage + getAttributeBonus(playerAnimal.attribute);
+
+            let skillsHtml = `
+                <button class="skill-button" id="normal-skill-button" onclick="useSkill('normal')">
+                    ${playerAnimal.skill} (${totalSkillDamage.toLocaleString()} Dmg)
+                    <div class="cooldown-text" id="skill-cooldown-text">쿨타임 완료</div>
+                </button>
+            `;
+            
+            if (playerAnimal.isAwakened && playerAnimal.awakeningSkill) {
+                skillsHtml += `
+                    <button class="skill-button" id="awakening-skill-button" onclick="useSkill('awakening')">
+                        ${playerAnimal.awakeningSkill.name} (${playerAnimal.awakeningSkill.damage.toLocaleString()} Dmg)
+                        <div class="cooldown-text" id="awakening-skill-info">영구 획득! (쿨타임 X)</div>
+                    </button>
+                `;
+            }
+            
+            skillContainer.innerHTML = skillsHtml;
+            
+            updateBattleUI();
+            log('새로운 상대가 나타났습니다: ' + aiAnimal.name);
+            log(`나의 체력: ${playerMaxHp.toLocaleString()}`);
+            log(`상대 체력: ${aiAnimal.maxHp.toLocaleString()}`);
+            log('전투 시작! 당신의 턴입니다.');
+            isPlayerTurn = true;
+        }
+
+        function updateBattleUI() {
+            // AI HP 업데이트
+            const aiPercent = (aiAnimal.currentHp / aiAnimal.maxHp) * 100;
+            document.getElementById('ai-hp-fill').style.width = Math.max(0, aiPercent) + '%';
+            document.getElementById('ai-hp-text').innerText = `HP: ${Math.max(0, aiAnimal.currentHp).toLocaleString()}/${aiAnimal.maxHp.toLocaleString()}`;
+            
+            // 플레이어 HP 업데이트
+            // **[수정]** 플레이어 최대 체력을 정확하게 가져오거나 계산
+            let playerMaxHp;
+            if (playerAnimal.isAwakened) {
+                playerMaxHp = AWAKENING_HP;
+            } else {
+                 // 플레이어 HP 텍스트가 업데이트 되기 전일 경우 임시 값 사용
+                const hpText = document.getElementById('player-battle-hp-text').innerText;
+                const match = hpText.match(/\/(\d+,*\d*)$/);
+                playerMaxHp = match ? Number(match[1].replace(/,/g, '')) : 10000;
+            }
+
+            const playerPercent = (playerBattleCurrentHp / playerMaxHp) * 100;
+            document.getElementById('player-battle-hp-fill').style.width = Math.max(0, playerPercent) + '%';
+            document.getElementById('player-battle-hp-text').innerText = `HP: ${Math.max(0, playerBattleCurrentHp).toLocaleString()}/${playerMaxHp.toLocaleString()}`;
+
+            const normalSkillButton = document.getElementById('normal-skill-button');
+            const awakeningSkillButton = document.getElementById('awakening-skill-button');
+            
+            if (normalSkillButton) {
+                normalSkillButton.disabled = !isPlayerTurn;
+            }
+            if (awakeningSkillButton) {
+                awakeningSkillButton.disabled = !isPlayerTurn;
+                const infoText = document.getElementById('awakening-skill-info');
+                if (!isPlayerTurn && infoText) {
+                    infoText.innerText = 'AI 턴';
+                } else if (isPlayerTurn && infoText) {
+                    infoText.innerText = '영구 획득! (쿨타임 X)';
+                }
+            }
+
+            checkWinCondition();
+        }
+        
+        function checkWinCondition() {
+            const banner = document.getElementById('battle-result-banner');
+            let won = false;
+            
+            if (aiAnimal.currentHp <= 0 || playerBattleCurrentHp <= 0) {
+                 if (!isBattleActive) return; 
+
+                if (aiAnimal.currentHp <= 0) {
+                    log(`**승리!** ${aiAnimal.name}을 물리쳤습니다!`);
+                    banner.innerText = '⭐ 승리! ⭐';
+                    banner.className = 'win-banner';
+                    won = true;
+                } else if (playerBattleCurrentHp <= 0) {
+                    log(`**패배...** ${playerAnimal.name}이 기절했습니다.`);
+                    banner.innerText = '❌ 패배... ❌';
+                    banner.className = 'lose-banner';
+                    won = false;
+                }
+                
+                isBattleActive = false; 
+                
+                banner.style.display = 'block';
+
+                setTimeout(() => exitBattle(won), 1500); 
+            }
+        }
+        
+        function useSkill(type) {
+            if (!isPlayerTurn || !isBattleActive) return;
+            
+            const now = Date.now();
+            let damage = 0;
+            let skillName = '';
+            let skillUsed = false;
+
+            if (type === 'normal') {
+                if (now - lastSkillTime < SKILL_COOLDOWN) return;
+                lastSkillTime = now;
+
+                damage = playerAnimal.skillDamage + playerAnimal.trainingDamage + getAttributeBonus(playerAnimal.attribute);
+                skillName = playerAnimal.skill;
+                skillUsed = true;
+            } else if (type === 'awakening' && playerAnimal.isAwakened) {
+                // **[수정]** 돈 소모 및 쿨타임 체크 없음
+                
+                damage = playerAnimal.awakeningSkill.damage;
+                skillName = playerAnimal.awakeningSkill.name;
+                skillUsed = true;
+            } else {
+                return;
+            }
+            
+            if (!skillUsed) return;
+            
+            // 데미지 적용
+            aiAnimal.currentHp -= damage;
+            log(`${playerAnimal.name}이(가) ${skillName}(으)로 ${damage.toLocaleString()}의 데미지를 주었습니다.`);
+            
+            updateBattleUI();
+            
+            if (aiAnimal.currentHp > 0) {
+                isPlayerTurn = false;
+                setTimeout(aiAttack, 1200); 
+            } else {
+                isPlayerTurn = false;
+            }
+        }
+
+        function aiAttack() {
+            if (!isBattleActive) return;
+
+            const damage = aiAnimal.skillDamage;
+            playerBattleCurrentHp -= damage; 
+            log(`${aiAnimal.name}이(가) ${aiAnimal.skill}(으)로 ${damage.toLocaleString()}의 데미지를 받았습니다.`);
+            
+            updateBattleUI();
+            
+            if (playerBattleCurrentHp > 0) {
+                isPlayerTurn = true;
+                log('당신의 턴입니다.');
+            } else {
+                isPlayerTurn = false;
+            }
+        }
+        
+
+        // --- 9. 세이브/로드 및 타이머 ---
+        function saveGame() {
+            const gameData = {
+                money: money,
+                totalClicks: totalClicks, 
+                points: points, 
+                playerAnimal: playerAnimal 
+            };
+            localStorage.setItem('animalBattleSave', JSON.stringify(gameData));
+        }
+
+        function loadGame() {
+            bgm = document.getElementById('game-bgm');
+            if (bgm) {
+                 bgm.play().catch(e => console.log("BGM 자동 재생 실패 (사용자 상호작용 필요):", e));
+            }
+
+            initializeVariables(); 
+            
+            const savedData = localStorage.getItem('animalBattleSave');
+
+            if (savedData) {
+                const gameData = JSON.parse(savedData);
+                money = gameData.money || 0;
+                totalClicks = gameData.totalClicks || 0; 
+                points = gameData.points || 0; 
+                
+                if (gameData.playerAnimal) {
+                    playerAnimal = gameData.playerAnimal;
+                    
+                    const animalData = ANIMALS.find(a => a.name === playerAnimal.name);
+                    if (animalData) {
+                         playerAnimal.skill = animalData.skill;
+                         playerAnimal.skillDamage = animalData.damage;
+                         
+                         const awakeningSkillData = AWAKENING_SKILLS.find(s => s.animal === playerAnimal.name);
+                         // **[수정]** 각성 스킬이 누락되었을 경우를 대비해 재생성 로직 추가
+                         playerAnimal.awakeningSkill = awakeningSkillData || { name: '각성 스킬 (오류)', damage: 0 };
+                    }
+                    
+                    playerAnimal.trainingDamage = playerAnimal.trainingDamage || 0;
+                    playerAnimal.isAwakened = playerAnimal.isAwakened || false;
+                    playerAnimal.attribute = playerAnimal.attribute || '없음';
+                }
+            }
+            updateDisplay();
+            showHomeScreen(); 
+        }
+        
+        setInterval(saveGame, 10000); 
+
+        setInterval(function() {
+            if (!isBattleActive) return;
+
+            const now = Date.now();
+            const normalSkillButton = document.getElementById('normal-skill-button');
+            const awakeningSkillButton = document.getElementById('awakening-skill-button');
+            const cooldownText = document.getElementById('skill-cooldown-text');
+            
+            if (isPlayerTurn) {
+                const elapsed = now - lastSkillTime;
+                
+                // 일반 스킬 쿨타임 체크
+                if (elapsed < SKILL_COOLDOWN) {
+                    const remaining = ((SKILL_COOLDOWN - elapsed) / 1000).toFixed(1);
+                    
+                    if (normalSkillButton) {
+                        normalSkillButton.disabled = true;
+                        if (cooldownText) cooldownText.innerText = `쿨타임: ${remaining}s`;
+                    }
+                } else {
+                    if (normalSkillButton) {
+                        normalSkillButton.disabled = false;
+                        if (cooldownText) cooldownText.innerText = `쿨타임 완료`;
+                    }
+                }
+                
+                // 각성 스킬은 쿨타임 없음
+                if (awakeningSkillButton) {
+                    awakeningSkillButton.disabled = false;
+                    const infoText = document.getElementById('awakening-skill-info');
+                    if(infoText) infoText.innerText = '영구 획득! (쿨타임 X)';
+                }
+
+            } else {
+                 // AI 턴일 때 모두 비활성화
+                 if (normalSkillButton) {
+                     normalSkillButton.disabled = true;
+                     if (cooldownText) cooldownText.innerText = `AI 턴`;
+                 }
+                 if (awakeningSkillButton) {
+                      awakeningSkillButton.disabled = true;
+                      const infoText = document.getElementById('awakening-skill-info');
+                      if (infoText) infoText.innerText = `AI 턴`;
+                 }
+            }
+
+            updateBattleUI();
+
+        }, 100); 
+
+    </script>
+
+</body>
+</html>
